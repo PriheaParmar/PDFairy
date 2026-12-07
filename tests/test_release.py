@@ -171,7 +171,7 @@ def main():
         response = urlopen(BASE + "/health", timeout=10)
         data = json.loads(response.read())
         assert data["status"] == "ok" and isinstance(data["office_available"], bool)
-        assert set(data) == {"status", "version", "environment", "office_enabled", "office_available"}
+        assert set(data) == {"status", "version", "environment", "office_enabled", "office_available", "ocr_available"}
     tests.append(check("minimal health endpoint", health))
 
     def headers():
