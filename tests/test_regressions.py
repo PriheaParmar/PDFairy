@@ -23,7 +23,7 @@ def image_bytes(size):
 
 
 def main():
-    expect_400("/api/convert", [("a.txt", b"one", "text/plain"), ("b.txt", b"two", "text/plain")], {"format": "pdf"}, "combined")
+    expect_400("/api/convert", [("a.txt", b"one", "text/plain"), ("b.txt", b"two", "text/plain")], {"format": "pdf"}, "exactly one")
     expect_400("/api/convert", [("binary.txt", b"\0\xff", "text/plain")], {"format": "pdf"}, "plain-text")
     expect_400("/api/compress", [("one.pdf", PDF1, "application/pdf")], {"target_bytes": "abc"}, "Target size")
     expect_400("/api/compress", [("one.pdf", PDF1, "application/pdf")], {"quality": "wild"}, "Compression level")

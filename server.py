@@ -33,7 +33,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "2.1"
+VERSION = "2.0"
 ENVIRONMENT = os.getenv("PDFAIRY_ENV", "development").strip().lower() or "development"
 PUBLIC_URL = (os.getenv("PDFAIRY_PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL", "")).strip().rstrip("/")
 if PUBLIC_URL and (urlparse(PUBLIC_URL).scheme not in {"http", "https"} or not urlparse(PUBLIC_URL).netloc):
@@ -47,17 +47,7 @@ MAX_CONCURRENT = int(os.getenv("PDFAIRY_MAX_CONCURRENT", "2"))
 MAX_PIXELS = 80_000_000
 REQUEST_TIMEOUT = int(os.getenv("PDFAIRY_REQUEST_TIMEOUT", "120"))
 OFFICE_TIMEOUT = int(os.getenv("PDFAIRY_OFFICE_TIMEOUT", "90"))
-# Production/staging stay opt-in. If the variable is not set at all, local development switches Office on
-# automatically (it still needs LibreOffice installed); setting it to "false" always wins.
-OFFICE_ENABLED = os.getenv("PDFAIRY_ENABLE_OFFICE", "false").lower() == "true" or (
-    "PDFAIRY_ENABLE_OFFICE" not in os.environ and ENVIRONMENT == "development"
-)
-OCR_ENABLED = os.getenv("PDFAIRY_ENABLE_OCR", "false").strip().lower() == "true"
-OCR_LANGS = os.getenv("PDFAIRY_OCR_LANGS", "eng").strip() or "eng"
-FONT_DIRS = [Path(p) for p in filter(None, [os.getenv("PDFAIRY_FONT_DIR", "").strip()])] + [
-    Path("/usr/share/fonts/truetype/noto"), Path("/usr/share/fonts/opentype/noto"),
-    Path("/usr/share/fonts/truetype/dejavu"), Path("/usr/share/fonts/noto"),
-]
+OFFICE_ENABLED = os.getenv("PDFAIRY_ENABLE_OFFICE", "false").lower() == "true"
 LOG_REQUESTS = os.getenv("PDFAIRY_LOG_REQUESTS", "false").lower() == "true"
 TRUSTED_PROXIES = {value.strip() for value in os.getenv("PDFAIRY_TRUSTED_PROXIES", "").split(",") if value.strip()}
 RENDER_PROXY_MODE = os.getenv("PDFAIRY_PROXY_MODE", "").strip().lower() == "render"
@@ -119,40 +109,27 @@ class MultipartForm(dict):
 
 
 def parse_multipart(content_type: str, body: bytes) -> MultipartForm:
-    """Memory-lean multipart parser: each part is sliced out once (the stdlib email parser made ~5 copies)."""
-    match = re.search(r'boundary=(?:"([^"]+)"|([^;\s]+))', content_type, re.I)
-    if not match:
+    raw = f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode("ascii") + body
+    message = BytesParser(policy=policy.default).parsebytes(raw)
+    if not message.is_multipart():
         raise UserError("The multipart upload is invalid.")
-    delimiter = b"--" + (match.group(1) or match.group(2)).encode("latin-1", "ignore")
     form = MultipartForm()
-    position, parts = body.find(delimiter), 0
-    while position != -1:
-        start = position + len(delimiter)
-        if body[start:start + 2] == b"--":
-            break
-        if body[start:start + 2] == b"\r\n":
-            start += 2
-        header_end = body.find(b"\r\n\r\n", start)
-        next_delimiter = body.find(b"\r\n" + delimiter, header_end + 4) if header_end != -1 else -1
-        if header_end == -1 or next_delimiter == -1:
-            raise UserError("The multipart upload is invalid.")
-        parts += 1
-        if parts > MAX_FILES + 20:
-            raise UserError("The upload contains too many fields or files.")
-        message = BytesParser(policy=policy.default).parsebytes(body[start:header_end] + b"\r\n\r\n")
-        name = message.get_param("name", header="content-disposition")
-        if name:
-            payload = body[header_end + 4:next_delimiter]
-            filename = message.get_filename()
-            value = (Upload(clean_filename(filename), payload) if filename is not None
-                     else payload.decode(message.get_content_charset() or "utf-8", "replace")[:10_000])
-            if name in form:
-                if not isinstance(form[name], list):
-                    form[name] = [form[name]]
-                form[name].append(value)
-            else:
-                form[name] = value
-        position = next_delimiter + 2
+    parts = list(message.iter_parts())
+    if len(parts) > MAX_FILES + 20:
+        raise UserError("The upload contains too many fields or files.")
+    for part in parts:
+        name = part.get_param("name", header="content-disposition")
+        if not name:
+            continue
+        payload = part.get_payload(decode=True) or b""
+        filename = part.get_filename()
+        value = Upload(clean_filename(filename), payload) if filename is not None else payload.decode(part.get_content_charset() or "utf-8", "replace")[:10_000]
+        if name in form:
+            if not isinstance(form[name], list):
+                form[name] = [form[name]]
+            form[name].append(value)
+        else:
+            form[name] = value
     return form
 
 
@@ -182,7 +159,7 @@ def get_files(form) -> list[tuple[str, bytes]]:
         if not isinstance(item, Upload):
             raise UserError("The file upload is malformed.")
         name = clean_filename(item.filename)
-        data = item.file.getvalue()
+        data = item.file.read(MAX_FILE + 1)
         if not data:
             raise UserError(f"{name} is empty.")
         if len(data) > MAX_FILE:
@@ -224,26 +201,17 @@ def get_one_file(form) -> tuple[str, bytes]:
     return files[0]
 
 
-IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
-
-
 def open_image(name: str, data: bytes) -> Image.Image:
-    """Open an image by its real content (phones and chat apps often save PNG/WebP data as .jpg)."""
     try:
         image = Image.open(io.BytesIO(data))
-        if image.format not in IMAGE_FORMATS:
-            raise UserError(f"{name} must be a JPG, PNG or WebP image.")
+        suffix = require_extension(name, {".jpg", ".jpeg", ".png", ".webp"})
+        expected = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}[suffix]
+        if image.format != expected:
+            raise UserError("The image contents do not match its file extension.")
         width, height = image.size
         if width * height > MAX_PIXELS:
             raise UserError(f"{name} exceeds the 80-megapixel image limit.")
         image.load()
-        source_format = image.format
-        try:
-            from PIL import ImageOps
-            image = ImageOps.exif_transpose(image) or image
-        except Exception:
-            pass
-        image.info["pdfairy_format"] = source_format
         return image
     except UserError:
         raise
@@ -251,57 +219,13 @@ def open_image(name: str, data: bytes) -> Image.Image:
         raise UserError(f"{name} is damaged or too large.") from exc
 
 
-def flatten_to_rgb(image: Image.Image) -> Image.Image:
-    if image.mode == "RGB":
-        return image
-    if image.mode in ("RGBA", "LA", "P", "PA"):
-        rgba = image.convert("RGBA")
-        background = Image.new("RGB", rgba.size, "white")
-        background.paste(rgba, mask=rgba.getchannel("A"))
-        return background
-    return image.convert("RGB")
-
-
-def images_to_pdf(items: list[tuple[str, bytes]]) -> bytes:
-    """One page per image, fitted on A4 (orientation follows the image) at full resolution."""
-    doc = fitz.open()
-    try:
-        for name, data in items:
-            image = flatten_to_rgb(open_image(name, data))
-            buffer = io.BytesIO()
-            if image.info.get("pdfairy_format") == "PNG":
-                image.save(buffer, "PNG", optimize=True)
-            else:
-                image.save(buffer, "JPEG", quality=92, subsampling=0)
-            landscape = image.width > image.height
-            page_w, page_h = (842, 595) if landscape else (595, 842)
-            page = doc.new_page(width=page_w, height=page_h)
-            margin = 24
-            box = fitz.Rect(margin, margin, page_w - margin, page_h - margin)
-            ratio = min(box.width / image.width, box.height / image.height)
-            w, h = image.width * ratio, image.height * ratio
-            x, y = (page_w - w) / 2, (page_h - h) / 2
-            page.insert_image(fitz.Rect(x, y, x + w, y + h), stream=buffer.getvalue())
-        return doc.tobytes(garbage=4, deflate=True)
-    finally:
-        doc.close()
-
-
 def text_from_upload(name: str, data: bytes) -> str:
-    """Decode a text upload. Handles UTF-8 (with/without BOM), UTF-16 with BOM and legacy Windows-1252 files."""
-    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
-        try:
-            return data.decode("utf-16")
-        except UnicodeDecodeError as exc:
-            raise UserError(f"{name} is not a readable text file.") from exc
-    if b"\x00" in data[:65536]:
-        raise UserError(f"{name} is not a plain-text file.")
-    for encoding in ("utf-8-sig", "cp1252"):
-        try:
-            return data.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-    return data.decode("latin-1", "replace")
+    if b"\x00" in data:
+        raise UserError(f"{name} is not a plain-text UTF-8 file.")
+    try:
+        return data.decode("utf-8", "strict")
+    except UnicodeDecodeError as exc:
+        raise UserError(f"{name} is not a valid UTF-8 text file.") from exc
 
 
 def as_int(value: str, label: str) -> int:
@@ -476,202 +400,27 @@ def add_page_numbers(data: bytes) -> bytes:
     return out
 
 
-# (name, first/last code points of the script, font files to try)
-SCRIPT_FONTS = [
-    ("Latin", None, ["NotoSans-Regular.ttf", "DejaVuSans.ttf"]),
-    ("Devanagari (Hindi, Marathi)", (0x0900, 0x097F), ["NotoSansDevanagari-Regular.ttf"]),
-    ("Bengali", (0x0980, 0x09FF), ["NotoSansBengali-Regular.ttf"]),
-    ("Gurmukhi (Punjabi)", (0x0A00, 0x0A7F), ["NotoSansGurmukhi-Regular.ttf"]),
-    ("Gujarati", (0x0A80, 0x0AFF), ["NotoSansGujarati-Regular.ttf"]),
-    ("Odia", (0x0B00, 0x0B7F), ["NotoSansOriya-Regular.ttf"]),
-    ("Tamil", (0x0B80, 0x0BFF), ["NotoSansTamil-Regular.ttf"]),
-    ("Telugu", (0x0C00, 0x0C7F), ["NotoSansTelugu-Regular.ttf"]),
-    ("Kannada", (0x0C80, 0x0CFF), ["NotoSansKannada-Regular.ttf"]),
-    ("Malayalam", (0x0D00, 0x0D7F), ["NotoSansMalayalam-Regular.ttf"]),
-    ("Arabic", (0x0600, 0x06FF), ["NotoSansArabic-Regular.ttf"]),
-    ("Hebrew", (0x0590, 0x05FF), ["NotoSansHebrew-Regular.ttf"]),
-    ("Thai", (0x0E00, 0x0E7F), ["NotoSansThai-Regular.ttf"]),
-]
-
-
-def find_font(candidates: list[str]) -> tuple[Path, str] | None:
-    for directory in FONT_DIRS:
-        for filename in candidates:
-            path = directory / filename
-            if path.is_file():
-                return directory, filename
-    return None
-
-
-def text_needs_embedded_fonts(text: str) -> bool:
-    try:
-        text.encode("cp1252")
-        return False
-    except UnicodeEncodeError:
-        return True
-
-
 def make_text_pdf(text: str) -> bytes:
-    """Real text layout (wrapping, tabs, long words, multi-page) with embedded Unicode fonts when needed."""
-    import html as html_lib
-
-    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ").replace("\x0c", "\n")
-    text = "".join(ch for ch in text if ch == "\n" or ch >= " ")
-    css, archives, families = "", [], []
-    if text_needs_embedded_fonts(text):
-        used, missing = set(), []
-        for label, span, _ in SCRIPT_FONTS[1:]:
-            if any(span[0] <= ord(ch) <= span[1] for ch in text):
-                used.add(label)
-        for index, (label, span, files) in enumerate(SCRIPT_FONTS):
-            if label != "Latin" and label not in used:
-                continue
-            found = find_font(files)
-            if not found:
-                if label != "Latin":
-                    missing.append(label.split(" (")[0])
-                continue
-            directory, filename = found
-            family = f"pf{index}"
-            css += f"@font-face{{font-family:{family};src:url({filename});}}\n"
-            archives.append(directory); families.append(family)
-        if missing:
-            raise UserError(
-                f"This text contains {', '.join(missing)} characters, but this server has no font for "
-                "them yet. Convert it to PDF from a Word document, or ask the site owner to install the Noto fonts."
-            )
-        if not families:
-            raise UserError("This text uses characters the server cannot draw. Remove unusual symbols and try again.")
-    family_css = ",".join(families + ["sans-serif"])
-    css += f"body{{font-family:{family_css};font-size:11pt;line-height:1.35;white-space:pre-wrap;word-wrap:break-word;}}"
-    archive = fitz.Archive()
-    for directory in dict.fromkeys(archives):
-        archive.add(str(directory))
-    body = f"<body>{html_lib.escape(text) or ' '}</body>"
-    story = fitz.Story(html=body, user_css=css, archive=archive)
-    writer_buffer = io.BytesIO()
-    writer = fitz.DocumentWriter(writer_buffer)
-    mediabox = fitz.paper_rect("a4")
-    where = mediabox + (54, 54, -54, -54)
-    pages, more = 0, True
-    while more:
-        pages += 1
-        if pages > MAX_PAGES:
-            writer.close()
-            raise UserError(f"This text would become more than {MAX_PAGES} pages. Split it into smaller files.")
-        device = writer.begin_page(mediabox)
-        more, _ = story.place(where)
-        story.draw(device)
-        writer.end_page()
-    writer.close()
-    result = writer_buffer.getvalue()
-    if families:
-        try:  # embed only the glyphs that are used (needs fontTools); a 4 MB file becomes ~100 KB
-            doc = fitz.open(stream=result, filetype="pdf")
-            doc.subset_fonts()
-            result = doc.tobytes(garbage=4, deflate=True)
-            doc.close()
-        except Exception:
-            pass
-    return result
-
-
-def pdf_text_pages(doc) -> list[str]:
-    """Selectable text per page; falls back to OCR for scanned pages when OCR is enabled and installed."""
-    pages = []
-    ocr = OCR_ENABLED and shutil.which("tesseract") is not None
-    for page in doc:
-        text = page.get_text()
-        if not text.strip() and ocr:
-            try:
-                textpage = page.get_textpage_ocr(language=OCR_LANGS, dpi=200, full=True)
-                text = page.get_text(textpage=textpage)
-            except Exception:
-                text = ""
-        pages.append(text)
-    return pages
-
-
-NO_TEXT_MESSAGE = (
-    "This PDF looks like a scan: it has no selectable text, so there is nothing to copy into a text or Word file. "
-    "Use Convert → PNG/JPG pages, or run it through an OCR tool first."
-)
-
-
-def pdf_to_docx(doc) -> bytes:
-    """Keep paragraphs, headings, bold/italic, images and page breaks instead of one paragraph per line."""
-    from docx import Document
-    from docx.shared import Inches, Pt, RGBColor
-
-    document = Document()
-    sizes = []
-    layout = []
-    for page in doc:
-        data = page.get_text("dict", flags=fitz.TEXT_PRESERVE_IMAGES | fitz.TEXT_PRESERVE_LIGATURES)
-        layout.append((page, data))
-        for block in data["blocks"]:
-            if block.get("type") == 0:
-                for line in block["lines"]:
-                    for span in line["spans"]:
-                        if span["text"].strip():
-                            sizes.extend([round(span["size"])] * max(1, len(span["text"])))
-    sizes.sort()
-    body_size = sizes[len(sizes) // 2] if sizes else 11
-    has_text = bool(sizes)
-    ocr_pages = pdf_text_pages(doc) if not has_text else None
-    if not has_text and not any(t.strip() for t in ocr_pages or []):
-        raise UserError(NO_TEXT_MESSAGE)
-    if not has_text:  # OCR path: plain paragraphs
-        for i, text in enumerate(ocr_pages):
-            if i:
-                document.add_page_break()
-            for para in re.split(r"\n\s*\n", text):
-                if para.strip():
-                    document.add_paragraph(" ".join(para.split()))
-        out = io.BytesIO(); document.save(out); return out.getvalue()
-    for index, (page, data) in enumerate(layout):
-        if index:
-            document.add_page_break()
-        for block in sorted(data["blocks"], key=lambda b: (round(b["bbox"][1] / 4), b["bbox"][0])):
-            if block.get("type") == 1:
-                try:
-                    width = min(6.2, max(0.6, (block["bbox"][2] - block["bbox"][0]) / 72))
-                    document.add_picture(io.BytesIO(block["image"]), width=Inches(width))
-                except Exception:
-                    pass
-                continue
-            if block.get("type") != 0 or not block.get("lines"):
-                continue
-            block_sizes = [s["size"] for l in block["lines"] for s in l["spans"] if s["text"].strip()]
-            if not block_sizes:
-                continue
-            biggest = max(block_sizes)
-            bold_block = all(bool(s["flags"] & 16) for l in block["lines"] for s in l["spans"] if s["text"].strip())
-            plain = " ".join("".join(s["text"] for s in l["spans"]).strip() for l in block["lines"]).strip()
-            if not plain:
-                continue
-            if biggest >= body_size * 1.5 and len(plain) < 140:
-                paragraph = document.add_heading(plain, level=1)
-                continue
-            if biggest >= body_size * 1.2 and len(plain) < 140:
-                paragraph = document.add_heading(plain, level=2)
-                continue
-            if bold_block and len(plain) < 100:
-                paragraph = document.add_paragraph(); run = paragraph.add_run(plain); run.bold = True
-                continue
-            paragraph = document.add_paragraph()
-            for line_index, line in enumerate(block["lines"]):
-                for span in line["spans"]:
-                    value = span["text"]
-                    if not value:
-                        continue
-                    run = paragraph.add_run(value)
-                    run.bold = bool(span["flags"] & 16)
-                    run.italic = bool(span["flags"] & 2)
-                    run.font.size = Pt(max(6, min(span["size"], 36)))
-                paragraph.add_run(" " if line_index < len(block["lines"]) - 1 else "")
     out = io.BytesIO()
-    document.save(out)
+    c = canvas.Canvas(out, pagesize=A4)
+    width, height = A4
+    y = height - 58
+    for raw in text.splitlines() or [""]:
+        words, line = raw.split(), ""
+        lines = []
+        for word in words:
+            trial = f"{line} {word}".strip()
+            if c.stringWidth(trial, "Helvetica", 11) > width - 100:
+                lines.append(line); line = word
+            else:
+                line = trial
+        lines.append(line)
+        for value in lines:
+            if y < 48:
+                c.showPage(); y = height - 58
+            c.drawString(50, y, value); y -= 16
+        y -= 3
+    c.save()
     return out.getvalue()
 
 
@@ -715,28 +464,6 @@ def flatten_pdf(data: bytes, quality: int, scale: float) -> bytes:
     out = target.tobytes(garbage=4, deflate=True)
     source.close(); target.close()
     return out
-
-
-def recompress_images(data: bytes, quality: int, dpi: int) -> bytes:
-    """Shrink embedded images only; text stays real, selectable text."""
-    doc = fitz.open(stream=data, filetype="pdf")
-    try:
-        if hasattr(doc, "rewrite_images"):
-            if dpi:
-                doc.rewrite_images(dpi_threshold=dpi + 30, dpi_target=dpi, quality=quality)
-            else:  # keep pixel dimensions, only lower JPEG quality
-                doc.rewrite_images(quality=quality)
-        return doc.tobytes(garbage=4, deflate=True, clean=True)
-    finally:
-        doc.close()
-
-
-def pdf_has_text(data: bytes) -> bool:
-    doc = fitz.open(stream=data, filetype="pdf")
-    try:
-        return any(page.get_text().strip() for page in doc)
-    finally:
-        doc.close()
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -796,7 +523,6 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({
                 "status": "ok", "version": VERSION, "environment": ENVIRONMENT,
                 "office_enabled": OFFICE_ENABLED, "office_available": office_available(),
-                "ocr_available": OCR_ENABLED and shutil.which("tesseract") is not None,
             })
         if path in {"/", "/index.html"}:
             return self.send_index(head_only=False)
@@ -912,7 +638,6 @@ class Handler(SimpleHTTPRequestHandler):
             body = self.rfile.read(length)
             body_consumed = True
             form = parse_multipart(content_type, body)
-            del body  # parts were sliced out; release the raw request body before processing
             uploads = form.get("files", [])
             uploads = uploads if isinstance(uploads, list) else [uploads]
             file_count = sum(isinstance(item, Upload) for item in uploads)
@@ -953,36 +678,35 @@ class Handler(SimpleHTTPRequestHandler):
         return form.getfirst(name, default)
 
     def convert(self, form):
-        files = get_files(form)
+        name, data = get_one_file(form)
         fmt = self.field(form, "format").lower()
-        image_suffixes = {".jpg", ".jpeg", ".png", ".webp"}
-        if len(files) > 1:
-            if fmt != "pdf" or any(Path(n).suffix.lower() not in image_suffixes for n, _ in files):
-                raise UserError("Several files can only be combined when they are all images being converted to one PDF.")
-            return self.send_file(images_to_pdf(files), "images-pdfairy.pdf", "application/pdf")
-        name, data = files[0]
         suffix, stem = Path(name).suffix.lower(), safe_stem(name)
-        if suffix in image_suffixes and fmt == "pdf":
-            return self.send_file(images_to_pdf([(name, data)]), f"{stem}-pdfairy.pdf", "application/pdf")
+        if suffix in {".jpg", ".jpeg", ".png", ".webp"} and fmt == "pdf":
+            image = open_image(name, data)
+            if image.mode not in ("RGB", "L"):
+                background = Image.new("RGB", image.size, "white");
+                if "A" in image.getbands(): background.paste(image, mask=image.getchannel("A"))
+                else: background.paste(image.convert("RGB"))
+                image = background
+            out = io.BytesIO(); image.save(out, "PDF", resolution=96)
+            return self.send_file(out.getvalue(), f"{stem}-pdfairy.pdf", "application/pdf")
         if suffix == ".txt" and fmt == "pdf":
+            require_extension(name, {".txt"})
             return self.send_file(make_text_pdf(text_from_upload(name, data)), f"{stem}-pdfairy.pdf", "application/pdf")
         if suffix == ".pdf":
             require_pdf(name, data)
             doc = fitz.open(stream=data, filetype="pdf")
             if fmt == "txt":
-                try:
-                    pages = pdf_text_pages(doc)
-                finally:
-                    doc.close()
-                if not any(page.strip() for page in pages):
-                    raise UserError(NO_TEXT_MESSAGE)
-                return self.send_file("\n\n".join(pages).encode("utf-8"), f"{stem}-pdfairy.txt", "text/plain; charset=utf-8")
+                text = "\n\n".join(page.get_text() for page in doc); doc.close()
+                return self.send_file(text.encode("utf-8"), f"{stem}-pdfairy.txt", "text/plain; charset=utf-8")
             if fmt == "docx":
-                try:
-                    content = pdf_to_docx(doc)
-                finally:
-                    doc.close()
-                return self.send_file(content, f"{stem}-pdfairy.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                from docx import Document
+                document = Document()
+                for i, page in enumerate(doc):
+                    if i: document.add_page_break()
+                    for line in page.get_text().splitlines(): document.add_paragraph(line)
+                doc.close(); out = io.BytesIO(); document.save(out)
+                return self.send_file(out.getvalue(), f"{stem}-pdfairy.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
             if fmt in {"png", "jpg"}:
                 doc.close(); content, out_name, mime = render_archive(data, fmt, f"{stem}-pdfairy")
                 return self.send_file(content, out_name, mime)
@@ -1001,34 +725,23 @@ class Handler(SimpleHTTPRequestHandler):
         if not .1 <= quality <= 1:
             raise UserError("Compression level must be between 0.1 and 1.")
         preserve = self.field(form, "preserve", "true") == "true"
-        note = ""
         doc = fitz.open(stream=data, filetype="pdf"); optimized = doc.tobytes(garbage=4, deflate=True, clean=True); doc.close()
-        # (JPEG quality, target dpi) from gentle to strong. Text is never rasterised on these steps.
-        level = (85, 200) if quality >= .8 else (68, 150) if quality >= .6 else (50, 110)
-        steps = [level] + [s for s in [(85, 200), (70, 150), (55, 120), (45, 96), (35, 72)] if s[1] < level[1] or s[0] < level[0]]
-        def shrink(q, dpi):
-            return recompress_images(data, q, 0 if preserve else dpi)
-        if target:
-            if len(data) <= target: out = data
-            elif len(optimized) <= target: out = optimized
-            else:
-                out = None
-                for q, dpi in steps:
-                    candidate = shrink(q, dpi)
+        if target and len(data) <= target: out = data
+        elif target and len(optimized) <= target: out = optimized
+        elif target:
+            out = None
+            scales = [1.45, 1.2, 1.0] if preserve else [1.2, .95, .75, .55]
+            for scale in scales:
+                for q in [80, 65, 50, 38, 28]:
+                    candidate = flatten_pdf(data, q, scale)
                     if len(candidate) <= target:
                         out = candidate; break
-                if out is None and not preserve:
-                    for scale, q in [(1.2, 60), (.95, 45), (.75, 35), (.55, 28)]:
-                        candidate = flatten_pdf(data, q, scale)
-                        if len(candidate) <= target:
-                            out = candidate; note = "To reach this size every page was turned into an image, so text can no longer be selected."; break
-                if out is None:
-                    raise UserError("That target is too small for this PDF without turning pages into pictures. Choose a larger target" + (" or turn off dimension protection." if preserve else "."))
-        else:
-            q, dpi = level
-            out = min([optimized, shrink(q, dpi)], key=len)
+                if out: break
+            if out is None: raise UserError("That target is too small for this PDF. Choose a larger target or turn off quality preservation.")
+        elif quality >= .8: out = optimized
+        else: out = flatten_pdf(data, 62 if quality >= .6 else 38, 1.2 if quality >= .6 else .85)
         if not target and len(out) >= len(data): out = data
-        return self.send_file(out, f"{safe_stem(name)}-compressed.pdf", "application/pdf", note=note)
+        return self.send_file(out, f"{safe_stem(name)}-compressed.pdf", "application/pdf")
 
     def merge(self, form):
         files = get_files(form)
@@ -1113,7 +826,7 @@ class Handler(SimpleHTTPRequestHandler):
         for page in doc: page.apply_redactions()
         for op in operations:
             if op.get("type") in {"text", "sign"}:
-                page = doc[int(op["page"])]; x=float(op["x"])*page.rect.width; y=float(op["y"])*page.rect.height + (18 if op["type"]=="sign" else 12)*0.92
+                page = doc[int(op["page"])]; x=float(op["x"])*page.rect.width; y=float(op["y"])*page.rect.height
                 text = str(op.get("text", ""))[:500]
                 page.insert_text((x,y),text,fontsize=18 if op["type"]=="sign" else 12,fontname="Times-Italic" if op["type"]=="sign" else "helv",color=(.25,.08,.16) if op["type"]=="sign" else (0,0,0))
         out = doc.tobytes(garbage=4, deflate=True, clean=True); doc.close()
@@ -1124,14 +837,12 @@ class Handler(SimpleHTTPRequestHandler):
         if not head_only:
             self.wfile.write(data)
 
-    def send_file(self, data: bytes, name: str, mime: str, note: str = ""):
+    def send_file(self, data: bytes, name: str, mime: str):
         if not data: raise UserError("Processing produced an empty output.")
         if len(data) > MAX_OUTPUT: raise UserError(f"Processing output exceeds the {MAX_OUTPUT // 1024 // 1024} MB limit.")
         ascii_name = re.sub(r"[^A-Za-z0-9._-]", "-", name) or "pdfairy-output"
         encoded_name = quote(name, safe="")
-        self.send_response(200); self.send_header("Content-Type", mime); self.send_header("Content-Length", str(len(data))); self.send_header("Content-Disposition", f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{encoded_name}'); self.send_header("X-Output-Name", ascii_name); self.send_header("X-Output-Name-Encoded", encoded_name)
-        if note: self.send_header("X-Pdfairy-Note", quote(note, safe=""))
-        self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(data)
+        self.send_response(200); self.send_header("Content-Type", mime); self.send_header("Content-Length", str(len(data))); self.send_header("Content-Disposition", f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{encoded_name}'); self.send_header("X-Output-Name", ascii_name); self.send_header("X-Output-Name-Encoded", encoded_name); self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(data)
 
     def log_message(self, format, *args):
         if LOG_REQUESTS:

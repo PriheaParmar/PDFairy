@@ -24,3 +24,12 @@
 - Looser heading tracking (letters no longer touch) and balanced headline wrapping.
 - Drop zone has a dashed edge that highlights on hover/drag.
 - Tool cards get a hover/focus accent and arrow; buttons have hover and pressed states; consistent focus ring; selection colour.
+
+## 3.0 — Enchanted Atelier redesign
+- New storybook typography (Fraunces + Outfit, self-hosted in `fonts/`), starry night-sky hero, glowing animated "magic border" drop zone, tilted colour-coded spell-card tools, fairy-dust cursor sparkles, scalloped footer, restyled workspace. Respects reduced-motion; tilt/stagger disabled on small screens.
+
+## 3.1 — conversion quality
+- PDF to Word is layout-aware: real Word tables, diagrams/charts/lines kept exactly (as images, labels included), side-by-side columns kept side by side, indents, tab-aligned columns, fonts, colours, alignment. Long files (150+ pages, or slow servers after 35 s) switch to a lighter mode automatically; any failure falls back to the simple converter.
+- Compression also subsets fonts, drops metadata/thumbnails and uses object streams (lossless: text, links and rendering unchanged; typically 30-50% smaller on ordinary documents).
+- Merge/split use PyMuPDF: links, forms, annotations and bookmarks survive; merged files get a bookmark per source file; password-protected PDFs give a clear message.
+- Removed the side note card on tool pages.
