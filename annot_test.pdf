@@ -1,0 +1,81 @@
+%PDF-1.7
+%µ¶
+% Written by MuPDF 1.28.2
+
+1 0 obj
+<</Type/Catalog/Pages 2 0 R/Info<</Producer(MuPDF 1.28.2)>>>>
+endobj
+
+2 0 obj
+<</Type/Pages/Count 1/Kids[4 0 R]>>
+endobj
+
+3 0 obj
+<</Font<</helv 5 0 R>>>>
+endobj
+
+4 0 obj
+<</Type/Page/MediaBox[0 0 595 842]/Rotate 0/Resources 3 0 R/Parent 2 0 R/Contents[6 0 R]/Annots[7 0 R]>>
+endobj
+
+5 0 obj
+<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>
+endobj
+
+6 0 obj
+<</Length 57>>
+stream
+
+q
+BT
+1 0 0 1 100 742 Tm
+/helv 24 Tf [<54657374>]TJ
+ET
+Q
+
+endstream
+endobj
+
+7 0 obj
+<</Type/Annot/Subtype/FreeText/Rect[100 642 300 692]/CL[0 842 171.42858 692]/BS<</Type/Border/W 0>>/DA(0 g /Helv 11 Tf)/P 4 0 R/F 4/Contents(Test annotation)/Q 0/RD[0 0 0 0]/AP<</N 8 0 R>>/NM(fitz-A0)>>
+endobj
+
+8 0 obj
+<</Type/XObject/Subtype/Form/BBox[100 642 300 692]/Matrix[1 0 0 1 0 0]/Resources<</Font<</Helv 5 0 R>>>>/Length 123>>
+stream
+0 G
+0 w
+100 642 200 50 re
+W
+n
+q
+1 0 -0 1 100 642 cm
+BT
+0 g
+0 54.4 Td
+0 -13.200001 Td
+/Helv 11 Tf
+(Test annotation) Tj
+ET
+Q
+
+endstream
+endobj
+
+xref
+0 9
+0000000000 65535 f 
+0000000042 00000 n 
+0000000120 00000 n 
+0000000172 00000 n 
+0000000213 00000 n 
+0000000334 00000 n 
+0000000423 00000 n 
+0000000529 00000 n 
+0000000748 00000 n 
+
+trailer
+<</Size 9/Root 1 0 R/ID[<7FC3BD03C296C3B1C3BFC3B203C3ABC2><D4FE015AB306F212AB9AB3B9E4167453>]>>
+startxref
+1023
+%%EOF

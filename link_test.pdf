@@ -1,0 +1,58 @@
+%PDF-1.7
+%µ¶
+% Written by MuPDF 1.28.2
+
+1 0 obj
+<</Type/Catalog/Pages 2 0 R/Info<</Producer(MuPDF 1.28.2)>>>>
+endobj
+
+2 0 obj
+<</Type/Pages/Count 1/Kids[4 0 R]>>
+endobj
+
+3 0 obj
+<</Font<</helv 5 0 R>>>>
+endobj
+
+4 0 obj
+<</Type/Page/MediaBox[0 0 595 842]/Rotate 0/Resources 3 0 R/Parent 2 0 R/Contents[6 0 R]/Annots[7 0 R]>>
+endobj
+
+5 0 obj
+<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>
+endobj
+
+6 0 obj
+<</Length 77>>
+stream
+
+q
+BT
+1 0 0 1 100 742 Tm
+/helv 24 Tf [<546573742077697468206c696e6b>]TJ
+ET
+Q
+
+endstream
+endobj
+
+7 0 obj
+<</A<</S/URI/URI(http://example.com)>>/Rect[100 722 200 742]/BS<</W 0>>/Subtype/Link/NM(fitz-L0)>>
+endobj
+
+xref
+0 8
+0000000000 65535 f 
+0000000042 00000 n 
+0000000120 00000 n 
+0000000172 00000 n 
+0000000213 00000 n 
+0000000334 00000 n 
+0000000423 00000 n 
+0000000549 00000 n 
+
+trailer
+<</Size 8/Root 1 0 R/ID[<02C3BBC3B3C28F2D555A155FC2BEC380><385BD1B3CEBC3A84FF28F3C3EFFC2B75>]>>
+startxref
+664
+%%EOF
