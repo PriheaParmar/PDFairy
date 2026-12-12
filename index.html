@@ -21,24 +21,41 @@
   <main id="main-content">
     <div id="homeView">
       <section class="hero shell" aria-labelledby="hero-title">
+<<<<<<< HEAD
         <div class="hero-copy"><h1 id="hero-title">PDF tools that <em>just work.</em></h1><p class="hero-intro">Convert, compress, merge, split, sign and edit PDFs. Nothing to install and no account.</p><div class="hero-footnote"><button type="button" id="heroPrivacy">How processing works</button></div></div>
+=======
+        <div class="hero-copy"><h1 id="hero-title">A little magic for <em>everyday files.</em></h1><p class="hero-intro">Bring a document. PDFairy will show you exactly what it can become.</p><div class="hero-footnote"><button type="button" id="heroPrivacy">How processing works</button></div></div>
+>>>>>>> origin/codex/production-launch
         <div class="portal-wrap" id="portalWrap">
           <div class="fairy-light" aria-hidden="true"></div><img class="portal-fairy" src="pdfairy-fairy-logo.png" alt="" width="150" height="150">
           <div class="file-portal" id="heroDropzone" tabindex="0" role="button" aria-label="Choose a file">
             <input id="heroInput" type="file" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf,text/plain">
+<<<<<<< HEAD
             <div class="portal-idle" id="portalIdle"><span class="portal-ring"><svg><use href="#i-upload"/></svg></span><div><h2>Drop a file here</h2><p id="portalFormats">PDF, text, JPG, PNG or WebP</p></div><button class="button button-ink" type="button" id="chooseFiles">Choose file</button></div>
             <div class="portal-drag"><h2>Your file is ready</h2></div>
+=======
+            <div class="portal-idle" id="portalIdle"><span class="portal-ring"><svg><use href="#i-upload"/></svg></span><div><h2>Drop it into the light.</h2><p id="portalFormats">PDF, text, JPG, PNG or WebP</p></div><button class="button button-ink" type="button" id="chooseFiles">Choose file</button></div>
+            <div class="portal-drag"><h2>Let it settle here.</h2></div>
+>>>>>>> origin/codex/production-launch
           </div>
           <div class="hero-selected hidden" id="heroSelected" aria-live="polite"><div class="document-object hero-document"><div class="paper-preview"><span class="paper-fold"></span><span class="paper-lines"></span><b id="heroFileBadge">PDF</b></div><div class="document-copy"><h2 id="heroFileName"></h2><p id="heroFileMeta"></p></div><button class="icon-button" type="button" id="heroRemove" aria-label="Remove selected file"><svg><use href="#i-close"/></svg></button></div><div class="file-actions" id="heroFileActions" aria-label="Available actions"></div><button class="change-file" type="button" id="heroChange"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Replace file</span></button></div>
         </div>
       </section>
 
       <section class="tools-section shell" id="tools" aria-labelledby="tools-heading">
+<<<<<<< HEAD
         <header class="tools-intro"><h2 id="tools-heading">All tools</h2></header>
         <div class="tool-atlas">
           <article class="tool-group"><header><span>Transform</span></header><button type="button" data-open-tool="convert"><span class="tool-copy"><b>Convert</b><small>PDF, Word, images, text</small></span><span class="tool-preview preview-convert" aria-hidden="true"><i>PDF</i><svg><use href="#i-arrow"/></svg><i>DOCX</i></span></button><button type="button" data-open-tool="compress"><span class="tool-copy"><b>Compress</b><small>Make a PDF smaller</small></span><span class="tool-preview preview-compress" aria-hidden="true"><i></i><i></i></span></button></article>
           <article class="tool-group"><header><span>Organise</span></header><button type="button" data-open-tool="merge"><span class="tool-copy"><b>Merge</b><small>Combine PDFs into one</small></span><span class="tool-preview preview-merge" aria-hidden="true"><i></i><i></i><i></i></span></button><button type="button" data-open-tool="split"><span class="tool-copy"><b>Split</b><small>Pull out the pages you need</small></span><span class="tool-preview preview-split" aria-hidden="true"><i></i><i></i><i></i></span></button></article>
           <article class="tool-group"><header><span>Modify</span></header><button type="button" data-open-tool="editor"><span class="tool-copy"><b>Edit</b><small>Add text or black out content</small></span><span class="tool-preview preview-edit" aria-hidden="true"><i>T</i><span></span></span></button><button type="button" data-open-tool="sign"><span class="tool-copy"><b>Sign</b><small>Add a typed signature</small></span><span class="tool-preview preview-sign" aria-hidden="true"><i>Prihea</i></span></button></article>
+=======
+        <header class="tools-intro"><h2 id="tools-heading">A tool desk built around the document.</h2></header>
+        <div class="tool-atlas">
+          <article class="tool-group"><header><span>Transform</span></header><button type="button" data-open-tool="convert"><span class="tool-copy"><b>Convert</b><small>Make it the format you need</small></span><span class="tool-preview preview-convert" aria-hidden="true"><i>PDF</i><svg><use href="#i-arrow"/></svg><i>DOCX</i></span></button><button type="button" data-open-tool="compress"><span class="tool-copy"><b>Compress</b><small>Reduce size with control</small></span><span class="tool-preview preview-compress" aria-hidden="true"><i></i><i></i></span></button></article>
+          <article class="tool-group"><header><span>Organise</span></header><button type="button" data-open-tool="merge"><span class="tool-copy"><b>Merge</b><small>Bring documents together</small></span><span class="tool-preview preview-merge" aria-hidden="true"><i></i><i></i><i></i></span></button><button type="button" data-open-tool="split"><span class="tool-copy"><b>Split</b><small>Keep only what matters</small></span><span class="tool-preview preview-split" aria-hidden="true"><i></i><i></i><i></i></span></button></article>
+          <article class="tool-group"><header><span>Modify</span></header><button type="button" data-open-tool="editor"><span class="tool-copy"><b>Edit</b><small>Text, marks and redaction</small></span><span class="tool-preview preview-edit" aria-hidden="true"><i>T</i><span></span></span></button><button type="button" data-open-tool="sign"><span class="tool-copy"><b>Sign</b><small>Place a typed signature</small></span><span class="tool-preview preview-sign" aria-hidden="true"><i>Prihea</i></span></button></article>
+>>>>>>> origin/codex/production-launch
         </div>
       </section>
       
@@ -68,7 +85,12 @@
   <dialog id="textDialog" aria-labelledby="textDialogTitle"><form method="dialog" id="textDialogForm"><p class="eyebrow">Place on page</p><h2 id="textDialogTitle">Add text</h2><label for="editText">Text</label><textarea id="editText" maxlength="500" rows="3" required></textarea><div class="dialog-actions"><button class="text-action" value="cancel">Cancel</button><button class="button button-primary" value="confirm" id="confirmEditText">Add to PDF</button></div></form></dialog>
   <dialog id="commandDialog" class="command-dialog" aria-labelledby="commandTitle"><div class="command-head"><span class="command-symbol" aria-hidden="true"><svg><use href="#i-command"/></svg></span><input id="commandSearch" type="search" placeholder="Find an action" aria-label="Search actions" autocomplete="off" aria-controls="commandList"><button type="button" class="command-close" aria-label="Close command palette"><span>Esc</span></button></div><h2 id="commandTitle" class="sr-only">Quick actions</h2><div id="commandList" class="command-list" role="listbox" aria-label="PDFairy actions"></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<<<<<<< HEAD
   <footer id="footer"><div class="shell"><span class="brand footer-brand"><span class="brand-mark" aria-hidden="true"></span><span>PDFairy</span></span><p>Simple PDF tools. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p><button type="button" data-command>Quick actions <kbd>Ctrl K</kbd></button></div></footer>
   <script src="app.js?v=9.0"></script>
+=======
+  <footer id="footer"><div class="shell"><span class="brand footer-brand"><span class="brand-mark" aria-hidden="true"></span><span>PDFairy</span></span><p>Quiet magic for boring file tasks. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p><button type="button" data-command>Quick actions <kbd>Ctrl K</kbd></button></div></footer>
+  <script src="app.js?v=6.0"></script>
+>>>>>>> origin/codex/production-launch
 </body>
 </html>

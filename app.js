@@ -5,11 +5,11 @@ const BASE_ACCEPT='image/jpeg,image/png,image/webp,application/pdf,text/plain',O
 let officeAvailable=false;
 const views={home:$('#homeView'),workspace:$('#workspaceView'),editor:$('#editorView')};
 const tools={
- convert:{group:'Transform',name:'Convert a file',subtitle:'Convert PDFs, images and text files.',action:'Convert file',accept:BASE_ACCEPT,multiple:true,note:'Image-to-image conversions happen in your browser. Add several images to combine them into one PDF.'},
- compress:{group:'Transform',name:'Compress a file',subtitle:'Make a PDF smaller.',action:'Compress file',accept:'image/jpeg,image/png,image/webp,application/pdf,.pdf',note:'If a target cannot be reached safely, PDFairy will explain what to change.'},
- merge:{group:'Organise',name:'Merge PDFs',subtitle:'Combine PDFs in the order you choose.',action:'Merge PDFs',accept:'application/pdf,.pdf',multiple:true,note:'Drag documents or use the arrow controls to set their final order.'},
- split:{group:'Organise',name:'Split a PDF',subtitle:'Pull out the pages you need.',action:'Split PDF',accept:'application/pdf,.pdf',note:'Select page previews, or enter ranges such as 1, 3–5.'},
- sign:{group:'Modify',name:'Sign a PDF',subtitle:'Add a typed signature to a page.',action:'Sign PDF',accept:'application/pdf,.pdf',note:'Typed signatures support Latin characters and sit in the selected page corner.'}}
+ convert:{group:'Transform',name:'Convert a file',subtitle:'Choose a compatible form for the document in front of you.',action:'Convert file',accept:BASE_ACCEPT,multiple:true,note:'Image-to-image conversions happen in your browser. Add several images to combine them into one PDF.'},
+ compress:{group:'Transform',name:'Compress a file',subtitle:'Balance clarity and file size without guesswork.',action:'Compress file',accept:'image/jpeg,image/png,image/webp,application/pdf,.pdf',note:'If a target cannot be reached safely, PDFairy will explain what to change.'},
+ merge:{group:'Organise',name:'Merge PDFs',subtitle:'Arrange documents in the exact order they should appear.',action:'Merge PDFs',accept:'application/pdf,.pdf',multiple:true,note:'Drag documents or use the arrow controls to set their final order.'},
+ split:{group:'Organise',name:'Split a PDF',subtitle:'Choose pages visually or separate the whole document.',action:'Split PDF',accept:'application/pdf,.pdf',note:'Select page previews, or enter ranges such as 1, 3–5.'},
+ sign:{group:'Modify',name:'Sign a PDF',subtitle:'Preview a typed signature before placing it on the page.',action:'Sign PDF',accept:'application/pdf,.pdf',note:'Typed signatures support Latin characters and sit in the selected page corner.'}}
 let currentTool='convert',selectedFiles=[],homeFiles=[],transferState=null,output=null,controller=null,previewController=null,job=0,processing=false,splitSelected=new Set(),dragged=-1;
 let editorFile=null,editorPages=[],editorPage=0,editTool='select',edits=[],redoEdits=[],zoom=1,dragStart=null,preview=null,editorController=null,editorJob=0,pendingEditPoint=null;
 const svg=n=>`<svg aria-hidden="true"><use href="#i-${n}"></use></svg>`;
@@ -125,3 +125,20 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLower
 
 
 
+/* v3 interactions: cursor spotlight, hero parallax, scroll reveal */
+(()=>{try{const rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('.tool-group button,.file-portal');if(t){const r=t.getBoundingClientRect();t.style.setProperty('--mx',`${e.clientX-r.left}px`);t.style.setProperty('--my',`${e.clientY-r.top}px`)}});
+const hero=document.querySelector('.hero'),wrap=document.getElementById('portalWrap');
+if(hero&&wrap&&!rm)hero.addEventListener('pointermove',e=>{const r=hero.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;wrap.style.transform=`perspective(900px) rotateY(${x*6}deg) rotateX(${-y*5}deg)`});
+if(hero&&wrap)hero.addEventListener('pointerleave',()=>{wrap.style.transform=''});
+const els=document.querySelectorAll('.tools-intro,.tool-group,.privacy-strip');
+if('IntersectionObserver'in window&&!rm){const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('v3in');io.unobserve(en.target)}}),{threshold:.12});els.forEach((el,i)=>{el.classList.add('v3rv');el.style.transitionDelay=`${(i%3)*90}ms`;io.observe(el)})}
+}catch(e){}})();
+
+/* v4 fairy dust: a few sparkles trail the pointer (mouse only, off for reduced motion) */
+(()=>{try{if(matchMedia('(prefers-reduced-motion:reduce)').matches||!matchMedia('(pointer:fine)').matches)return;let last=0,live=0;const glyphs=['✦','✧','·','✶'];
+document.addEventListener('pointermove',e=>{const now=performance.now();if(now-last<70||live>14)return;last=now;const s=document.createElement('span');s.className='v4dust';s.textContent=glyphs[Math.floor(Math.random()*glyphs.length)];s.style.left=`${e.clientX+(Math.random()*10-5)}px`;s.style.top=`${e.clientY+(Math.random()*10-5)}px`;s.style.setProperty('--dx',`${Math.random()*40-20}px`);live++;document.body.appendChild(s);s.addEventListener('animationend',()=>{s.remove();live--})})}catch(e){}})();
+
+
+/* v4.8 hero shine: glow follows the pointer across the whole hero card */
+(()=>{try{const hero=document.querySelector('#homeView .hero');if(!hero)return;hero.addEventListener('pointermove',e=>{const r=hero.getBoundingClientRect();hero.style.setProperty('--hx',`${e.clientX-r.left}px`);hero.style.setProperty('--hy',`${e.clientY-r.top}px`)});hero.addEventListener('pointerleave',()=>{hero.style.removeProperty('--hx');hero.style.removeProperty('--hy')})}catch(e){}})();
