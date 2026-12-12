@@ -7,7 +7,8 @@ PDFairy is a focused browser workspace for converting, compressing, merging, spl
 Requires Python 3.10 or newer.
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt      # runtime
+python -m pip install -r requirements-dev.txt  # only if you want to run the tests
 python server.py
 ```
 
@@ -54,8 +55,15 @@ Set these values explicitly in production:
 | `PDFAIRY_LIBREOFFICE_PATH` | auto-detect | Explicit LibreOffice executable path |
 | `PDFAIRY_TEMP_DIR` | OS temp | Root for PDFairy Office temporary directories |
 | `PDFAIRY_LOG_REQUESTS` | `false` | Privacy-preserving structured operational logs |
+| `PDFAIRY_ENABLE_OCR` | `false` | Read scanned PDFs when converting to TXT/Word (needs `tesseract` installed) |
+| `PDFAIRY_OCR_LANGS` | `eng` | Tesseract language codes, e.g. `eng+hin+guj` |
+| `PDFAIRY_FONT_DIR` | unset | Extra folder of `.ttf` fonts for non-Latin text-to-PDF (the Docker image installs Noto fonts) |
 
 Do not place secrets in these values or commit a populated `.env` file.
+
+## What changed in v2.1
+
+See [`CHANGELOG.md`](CHANGELOG.md). In short: Office-to-PDF auto-enables in local development when LibreOffice is installed (production stays opt-in), text-to-PDF handles Hindi/Gujarati and other Unicode scripts, compression keeps text selectable, PDF-to-Word keeps paragraphs/headings/images, several images combine into one PDF, and upload parsing uses far less memory.
 
 ## LibreOffice
 
