@@ -70,7 +70,7 @@ STATIC_FILES = {
     "/app.js": "app.js", "/favicon.svg": "favicon.svg",
     "/pdfairy-fairy-logo.png": "pdfairy-fairy-logo.png",
     "/pdfairy-favicon.png": "pdfairy-favicon.png", "/robots.txt": "robots.txt",
-    "/fonts/fraunces-latin-wght-normal.woff2": "fonts/fraunces-latin-wght-normal.woff2", "/fonts/fraunces-latin-wght-italic.woff2": "fonts/fraunces-latin-wght-italic.woff2", "/fonts/outfit-latin-wght-normal.woff2": "fonts/outfit-latin-wght-normal.woff2",
+    "/fonts/inter-latin-wght-normal.woff2": "fonts/inter-latin-wght-normal.woff2",
     "/privacy.html": "privacy.html", "/terms.html": "terms.html",
 }
 OOXML_MARKERS = {

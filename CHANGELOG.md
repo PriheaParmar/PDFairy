@@ -43,3 +43,10 @@
 - Removed gradients, glow, glass blur, tilted cards, animated borders, twinkling stars and the cursor sparkle/spotlight/parallax scripts (decorative and a source of lag). Flat plum + pink palette, smaller corner radii.
 - Tools are a numbered list instead of a card grid.
 - Plain-language copy replaces the flowery headlines and subtitles.
+
+## 3.4 — poster style
+- Style comes from typography and colour blocking instead of effects: cream paper, lilac hero block, huge serif headline with a marker highlight, chunky 2px outlines with offset (hard) shadows, a colour-block grid of tools, a big footer wordmark. Still no gradients, blur, glow or animation, so it stays fast.
+
+## 3.5 — dark & sleek
+- New look: near-black plum background, hairline borders, a single pink accent and one typeface (Inter, self-hosted; Fraunces/Outfit removed). Large type, an even grid of quiet tool tiles, minimal footer. No gradients, glow, blur, shadows or animation.
+- Custom slider track so the compression slider reads correctly on dark.
